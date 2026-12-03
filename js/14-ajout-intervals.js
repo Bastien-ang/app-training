@@ -32,24 +32,34 @@
   const mv=(ix>0?'<button class="btn ghost sm" data-a="exup" data-d="'+d+'" data-id="'+id+'">↑ Monter</button>':'')+(ix>=0&&ix<flat.length-1?'<button class="btn ghost sm" data-a="exdown" data-d="'+d+'" data-id="'+id+'">↓ Descendre</button>':'');
   return h+'<div class="row wrap" style="gap:6px;margin:-2px 0 10px">'+mv+'<button class="btn ghost sm" data-a="addex" data-d="'+d+'" data-id="'+id+'">＋ Ajouter un exo après</button>'+'<button class="btn ghost sm" style="color:var(--ember)" data-a="'+(isAdded(d,id)?'addrm':'exdel')+'" data-d="'+d+'" data-id="'+id+'">✕ Retirer cet exo</button></div>';};
  /* sélecteur */
- function pickList(){const out=[];Object.keys(PAT_DEFAULT).forEach(id=>{const e=EX[id];if(!e||/^cz-/.test(id))return;if(e.kind&&e.kind!=='lift'&&e.kind!=='time')return;out.push({id:id,name:e.name,m:e.m||'Autre'});});
-  const seen={};return out.filter(x=>{const k=x.name+'|'+x.m;if(seen[k])return false;seen[k]=1;return true;});}
+ const EQS=[['Technogym',/technogym/i],['Hammer',/hammer/i],['gym80',/gym80/i],['Smith',/smith/i],['Poulie',/poulie|câble|crossover|pallof|face pull/i],['Haltères',/haltère|goblet|gobelet|kickback|arnold|zottman|marteau|concentré/i],['Barre',/barre|\bEZ\b|pendlay|yates|t-bar|good morning|seal row|skull|front/i],['Machine',/machine|presse|press\b|pec deck|butterfly|leg (curl|extension|press)|hack|pull-?over|crunch|dip assist/i]];
+ const eqOf=n=>{const f=EQS.find(e=>e[1].test(n));return f?f[0]:'Poids du corps / autre';};
+ /* tout ce que l'app connaît : chaque exercice de base ET chacune de ses variantes (machines Technogym, Hammer, gym80, Smith, poulies…) */
+ function pickList(){const out=[],seen={};
+  Object.keys(PAT_DEFAULT).forEach(id=>{const e=EX[id];if(!e||/^cz-/.test(id)||id.indexOf('~')>0)return;if(e.kind&&e.kind!=='lift'&&e.kind!=='time')return;
+   const m=e.m||'Autre';
+   [[e.name,0]].concat((ALT[id]||[]).map(a=>[a[0],1])).forEach(x=>{const k=x[0].toLowerCase();if(seen[k])return;seen[k]=1;out.push({id:id,name:x[0],m:m,v:x[1]?x[0]:'',eq:eqOf(x[0])});});});
+  return out;}
  function closePick(){const o=document.getElementById('pickov');if(o)o.remove();}
  function openPick(d,after){closePick();const all=pickList(),ms=['Tous'].concat([...new Set(all.map(x=>x.m))].sort());
   const o=document.createElement('div');o.id='pickov';o.style.cssText='position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center';
   const afn=after&&EX[after]?EX[after].name:'';
-  o.innerHTML='<div style="background:var(--panel);width:100%;max-width:560px;max-height:88vh;border-radius:18px 18px 0 0;padding:16px;display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between;align-items:center"><b style="font-size:16px">Ajouter un exercice</b><button class="btn ghost sm" id="pkx">Fermer</button></div>'+(afn?'<div class="sub">Il sera placé juste après : <b>'+esc(afn)+'</b></div>':'')+'<input class="inp" id="pkq" placeholder="Rechercher (triceps, poulie, curl…)"><div class="row wrap" id="pkm" style="gap:6px"></div><label class="sub" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pkss" checked> Enchaîner en superset (sans repos) avec l\'exo du dessus</label><div id="pkl" style="overflow:auto;display:flex;flex-direction:column;gap:6px;min-height:120px"></div></div>';
-  document.body.appendChild(o);let mf='Tous';
-  const draw=()=>{const q=o.querySelector('#pkq').value.toLowerCase();o.querySelector('#pkm').innerHTML=ms.map(m=>'<button class="chip'+(m===mf?' on':'')+'" data-m="'+esc(m)+'">'+esc(m)+'</button>').join('');
-   o.querySelector('#pkl').innerHTML=all.filter(x=>(mf==='Tous'||x.m===mf)&&(!q||(x.name+' '+x.m).toLowerCase().includes(q))).map(x=>'<button class="btn ghost" style="text-align:left;justify-content:flex-start" data-id="'+x.id+'">'+esc(x.name)+' <span class="sub" style="margin-left:6px">'+esc(x.m)+'</span></button>').join('')||'<div class="sub">Aucun résultat</div>';};
-  draw();o.addEventListener('click',e=>{if(e.target===o||e.target.id==='pkx'){closePick();return;}const m=e.target.closest('[data-m]');if(m){mf=m.dataset.m;draw();return;}const b=e.target.closest('#pkl [data-id]');if(b)doAdd(d,after,b.dataset.id,o.querySelector('#pkss').checked);});
+  o.innerHTML='<div style="background:var(--panel);width:100%;max-width:560px;max-height:88vh;border-radius:18px 18px 0 0;padding:16px;display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between;align-items:center"><b style="font-size:16px">Ajouter un exercice</b><button class="btn ghost sm" id="pkx">Fermer</button></div>'+(afn?'<div class="sub">Il sera placé juste après : <b>'+esc(afn)+'</b></div>':'')+'<input class="inp" id="pkq" placeholder="Rechercher (triceps, poulie, curl…)"><div class="row" id="pkm" style="gap:6px;flex-wrap:nowrap;overflow-x:auto;flex:none;margin:0;min-height:0;align-items:center"></div><div class="row" id="pke" style="gap:6px;flex-wrap:nowrap;overflow-x:auto;flex:none;margin:0;min-height:0;align-items:center"></div><label class="sub" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pkss" checked> Enchaîner en superset (sans repos) avec l\'exo du dessus</label><div id="pkl" style="overflow:auto;display:flex;flex-direction:column;gap:6px;min-height:120px"></div></div>';
+  document.body.appendChild(o);let mf='Tous',ef='Tout';
+  const eqs=['Tout'].concat(['Technogym','Hammer','gym80','Smith','Poulie','Haltères','Barre','Machine','Poids du corps / autre'].filter(e=>all.some(x=>x.eq===e)));
+  if(!document.getElementById('pkcss')){const st=document.createElement('style');st.id='pkcss';st.textContent='#pkm .chip,#pke .chip{flex:none;white-space:nowrap}';document.head.appendChild(st);}
+  const draw=()=>{const q=o.querySelector('#pkq').value.toLowerCase();
+   o.querySelector('#pke').innerHTML=eqs.map(e=>'<button class="chip'+(e===ef?' on':'')+'" data-e="'+esc(e)+'">'+esc(e==='Tout'?'Tout le matériel':e)+'</button>').join('');o.querySelector('#pkm').innerHTML=ms.map(m=>'<button class="chip'+(m===mf?' on':'')+'" data-m="'+esc(m)+'">'+esc(m)+'</button>').join('');
+   o.querySelector('#pkl').innerHTML=all.filter(x=>(mf==='Tous'||x.m===mf)&&(ef==='Tout'||x.eq===ef)&&(!q||(x.name+' '+x.m).toLowerCase().includes(q))).map(x=>'<button class="btn ghost" style="text-align:left;justify-content:flex-start" data-id="'+x.id+'" data-v="'+esc(x.v)+'">'+esc(x.name)+' <span class="sub" style="margin-left:6px">'+esc(x.m)+'</span></button>').join('')||'<div class="sub">Aucun résultat</div>';};
+  draw();o.addEventListener('click',e=>{if(e.target===o||e.target.id==='pkx'){closePick();return;}const m=e.target.closest('[data-m]');if(m){mf=m.dataset.m;draw();return;}const q2=e.target.closest('[data-e]');if(q2){ef=q2.dataset.e;draw();return;}const b=e.target.closest('#pkl [data-id]');if(b)doAdd(d,after,b.dataset.id,o.querySelector('#pkss').checked,b.dataset.v);});
   o.querySelector('#pkq').addEventListener('input',draw);}
- function doAdd(d,after,base,ss){const L=S.logs[d]=S.logs[d]||{};L.add=L.add||[];if(L.del)L.del=L.del.filter(x=>x!==base);
+ function doAdd(d,after,base,ss,v){const L=S.logs[d]=S.logs[d]||{};L.add=L.add||[];if(L.del)L.del=L.del.filter(x=>x!==base);
   const SO=soirOf(progOf(d),d);const inSess=SO&&SO.blocks.some(b=>b.ex.includes(base));
-  const id=inSess?base+'~'+Date.now().toString(36):base;
+  const id=(inSess||v)?base+'~'+Date.now().toString(36):base;
+  if(v){S.subs[id]=v;}                       // variante choisie, propre à cet ajout : l'exo du programme n'est pas modifié
   L.add.push({id:id,after:after,ss:!!ss});
   if(ss&&after&&ssOk(after,id)){L.ss=L.ss||[];if(!L.ss.includes(after))L.ss.push(after);}
-  save();closePick();render(true);toast(EX[id].name+' ajouté'+(inSess?' (2e fois : change la variante dans le menu)':''));}
+  save();closePick();render(true);toast((v||EX[id].name)+' ajouté'+(inSess&&!v?' (2e fois : change la variante dans le menu)':''));}
  Object.assign(A,{
   addex:d=>openPick(d.d,d.id),
   addrm:d=>{const L=S.logs[d.d];if(!L||!L.add)return;const a=L.add.find(x=>x.id===d.id);L.add=L.add.filter(x=>x.id!==d.id);L.add.forEach(x=>{if(x.after===d.id)x.after=a?a.after:x.after;});
